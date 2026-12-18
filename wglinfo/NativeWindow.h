@@ -11,6 +11,9 @@
 #elif defined(__APPLE__)
   #include "CocoaWindow.h"
   typedef CocoaWindow NativeWindow;
+#elif defined(__ANDROID__)
+  #include "AndWindow.h"
+  typedef AndWindow NativeWindow;
 #elif defined(__EMSCRIPTEN__)
   #include "WasmWindow.h"
   typedef WasmWindow NativeWindow;

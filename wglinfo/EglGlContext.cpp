@@ -447,10 +447,21 @@ bool EglGlContext::CreateGlContext(ContextBits theBits)
     return false;
   }
 
+#if defined(__ANDROID__)
+  // Android tool has no real windows - a pbuffer surface is used instead.
+  const EGLint aPBufAttribs[] =
+  {
+    EGL_WIDTH,  16,
+    EGL_HEIGHT, 16,
+    EGL_NONE,   EGL_NONE
+  };
+  myEglSurf = eglCreatePbufferSurface(myEglDisp, anEglCfg, aPBufAttribs);
+#else
   myEglSurf = eglCreateWindowSurface(myEglDisp, anEglCfg, (EGLNativeWindowType)myWin->GetDrawable(), NULL);
+#endif
   if (myEglSurf == EGL_NO_SURFACE)
   {
-    std::cerr << "Error: EGL is unable to create surface for window!\n";
+    std::cerr << "Error: EGL is unable to create surface!\n";
     return false;
   }
 

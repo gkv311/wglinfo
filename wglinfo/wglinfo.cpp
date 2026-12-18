@@ -12,6 +12,8 @@
 
 #if defined(__EMSCRIPTEN__)
   #include <emscripten/version.h>
+#elif defined(__ANDROID__)
+  #include <sys/system_properties.h>
 #endif
 
 #include <iomanip>
@@ -65,7 +67,11 @@ private:
   static void printSystemInfo();
 
 private:
+#if defined(__ANDROID__)
+  bool myToShowNgl = false; // Android has no native GL API other than EGL
+#else
   bool myToShowNgl = true;
+#endif
   bool myToShowEgl = true;
   std::shared_ptr<BaseWindow> myEglWin;
 
@@ -90,11 +96,15 @@ private:
   int myExitCode = 1;
 };
 
+#ifndef __ANDROID__
 int main(int argc, const char** argv)
 {
   WglInfo aTool;
   return aTool.Perform(argc, argv);
 }
+
+// Android entry point is defined below (JNI).
+#endif
 
 int WglInfo::Perform(int theNbArgs, const char** theArgVec)
 {
@@ -242,7 +252,7 @@ bool WglInfo::parseArguments(int theNbArgs, const char** theArgVec)
           myEglWin.reset(new WlWindow(""));
         }
       #endif
-      #if !defined(_WIN32) && !defined(__APPLE__) && !defined(__EMSCRIPTEN__)
+      #if !defined(_WIN32) && !defined(__APPLE__) && !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
         else if (aVal == "egl-x11")
         {
           myToShowEgl = true;
@@ -398,6 +408,8 @@ void WglInfo::printHelp(const char* theName, bool theIsVersion)
     "EGL|CGL";
 #elif defined(__EMSCRIPTEN__)
     "EGL|EMSDK";
+#elif defined(__ANDROID__)
+    "EGL";
 #elif defined(HAVE_WAYLAND)
     "EGL|EGL-X11|EGL-WAYLAND|GLX";
 #else
@@ -578,7 +590,66 @@ void WglInfo::printSystemInfo()
 #endif
 #elif defined(__APPLE__)
   std::cout << " running on macOS " << CocoaWindow::GetOsVersion();
+#elif defined(__ANDROID__)
+  char anOsVer[PROP_VALUE_MAX] = {};
+  __system_property_get("ro.build.version.release", anOsVer);
+  std::cout << " running on Android " << anOsVer;
 #endif
 
   std::cout << "\n\n";
 }
+
+#if defined(__ANDROID__)
+
+#include <jni.h>
+
+//! Stream buffer collecting printed output into a string.
+class StrCollectBuf : public std::streambuf
+{
+public:
+
+  std::string myStr;
+
+protected:
+
+  virtual int_type overflow(int_type theChar) override
+  {
+    if (theChar != traits_type::eof())
+      myStr.push_back((char)theChar);
+
+    return theChar;
+  }
+
+  virtual std::streamsize xsputn(const char* theSeq, std::streamsize theNbChars) override
+  {
+    myStr.append(theSeq, (size_t)theNbChars);
+    return theNbChars;
+  }
+
+};
+
+//! Perform the tool capturing stdout/stderr output into a string.
+static std::string wglinfoPerformCaptured()
+{
+  StrCollectBuf aCoutBuf, aCerrBuf;
+  std::streambuf* anOldCout = std::cout.rdbuf(&aCoutBuf);
+  std::streambuf* anOldCerr = std::cerr.rdbuf(&aCerrBuf);
+  {
+    WglInfo aTool;
+    const char* anArgVec[1] = { "wglinfo" };
+    aTool.Perform(1, anArgVec);
+  }
+  std::cout.rdbuf(anOldCout);
+  std::cerr.rdbuf(anOldCerr);
+  return aCoutBuf.myStr + aCerrBuf.myStr;
+}
+
+//! JNI entry point returning the report as a string (WglInfoActivity.runInfo()).
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_sview_wglinfo_WglInfoActivity_runInfo(JNIEnv* theEnv, jclass)
+{
+  const std::string aReport = wglinfoPerformCaptured();
+  return theEnv->NewStringUTF(aReport.c_str());
+}
+
+#endif // __ANDROID__

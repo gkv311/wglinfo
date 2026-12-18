@@ -16,3 +16,5 @@ jobs:
     uses: ./.github/workflows/build_wglinfo_windows.yml
   wasm:
     uses: ./.github/workflows/build_wglinfo_wasm.yml
+  android:
+    uses: ./.github/workflows/build_wglinfo_android.yml
