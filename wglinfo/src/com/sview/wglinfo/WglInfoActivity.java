@@ -6,8 +6,10 @@
 package com.sview.wglinfo;
 
 import android.app.Activity;
+import android.content.Context;
 import android.graphics.Typeface;
-import android.text.method.ScrollingMovementMethod;
+import android.view.MotionEvent;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.os.Bundle;
 
@@ -17,15 +19,47 @@ import android.os.Bundle;
  */
 public class WglInfoActivity extends Activity {
 
+    /**
+     * Scroll container letting the text view handle drags while the text selection is active.
+     */
+    private static class SelectableScroll extends ScrollView {
+
+        /** Set the text view whose selection drags should bypass the scrolling. */
+        public void setTextView(TextView theTextView) {
+            myTextView = theTextView;
+        }
+
+        @Override
+        public boolean onInterceptTouchEvent(MotionEvent theEvent) {
+            if (myTextView != null && myTextView.hasSelection()) {
+                return false; // selection is active - drags extend the selection
+            }
+            return super.onInterceptTouchEvent(theEvent);
+        }
+
+        public SelectableScroll(Context theContext) {
+            super(theContext);
+        }
+
+        private TextView myTextView;
+
+    }
+
     @Override
     public void onCreate(Bundle theSavedInstanceState) {
         super.onCreate(theSavedInstanceState);
 
         myTextView = new TextView(this);
-        myTextView.setMovementMethod(new ScrollingMovementMethod());
+        myTextView.setTextIsSelectable(true);
         myTextView.setTypeface(Typeface.MONOSPACE);
         myTextView.setText("wglinfo loading...");
-        setContentView(myTextView);
+
+        myScrollView = new SelectableScroll(this);
+        myScrollView.setTextView(myTextView);
+        myScrollView.addView(myTextView,
+            new ScrollView.LayoutParams(ScrollView.LayoutParams.MATCH_PARENT,
+                                        ScrollView.LayoutParams.WRAP_CONTENT));
+        setContentView(myScrollView);
 
         StringBuilder anErrors = new StringBuilder();
         if (!loadNatives(anErrors)) {
@@ -71,6 +105,7 @@ public class WglInfoActivity extends Activity {
      */
     private static native String runInfo();
 
-    private TextView myTextView;
+    private TextView         myTextView;
+    private SelectableScroll myScrollView;
 
 }
